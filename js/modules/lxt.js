@@ -134,6 +134,26 @@
       return String.fromCharCode(...response.slice(2, 9));
     }
 
+    async function getLegacyModel() {
+      const response = await state.interface.request(LEGACY_READ_DATA_REQUEST, 1);
+      
+      const pack = u16le(response, 2);
+      const voltages = [4, 6, 8, 10, 12].map((o) => u16le(response, o));
+      const sum = voltages.reduce((a, b) => a + b, 0);
+
+      // Validate legacy voltage data before selecting the protocol.
+      if (
+        pack === 0 ||
+        voltages.some((v) => v === 0 || v > 5000) ||
+        Math.abs(pack - sum) > 100
+      ) {
+        throw new Error("Invalid legacy battery data.");
+      }
+
+      state.commandVersion = "LEGACY";
+      return "LEGACY (test)";
+    }
+
     async function getF0513Model() {
       const response = await state.interface.request(F0513_MODEL_CMD);
       await state.interface.request(CLEAR_CMD);
@@ -263,29 +283,12 @@
         state.commandVersion = null;
         let model = null;
         let lastException = null;
-
-        // Temporary LEGACY test for a known battery.
-        if (romId === "0D 05 03 64 10 05 03 C8" ||
-            romId === "0D 05 03 64 10 05 02 3C") {
-
-          // Temporary diagnostic probe for legacy model identification.
+        for (const command of [getModel, getLegacyModel, getF0513Model]) {
           try {
-            const probe = await iface.request(MODEL_CMD, 1);
-            debug.info("LEGACY model probe: " + hexDump(probe.slice(2)));
+            model = await command();
+            break;
           } catch (e) {
-            debug.info("LEGACY model probe failed: " + e.message);
-          }
-
-          state.commandVersion = "LEGACY";
-          model = "LEGACY (test)";
-        } else {
-          for (const command of [getModel, getF0513Model]) {
-            try {
-              model = await command();
-              break;
-            } catch (e) {
-              lastException = e;
-            }
+            lastException = e;
           }
         }
         if (model === null) {
