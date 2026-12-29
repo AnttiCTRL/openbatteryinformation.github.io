@@ -263,21 +263,31 @@
         state.commandVersion = null;
         let model = null;
         let lastException = null;
-	// Temporary LEGACY test for a known battery.
-	if (romId === "0D 05 03 64 10 05 03 C8" ||
-	    romId === "0D 05 03 64 10 05 02 3C") {
-	  state.commandVersion = "LEGACY";
-	  model = "LEGACY (test)";
-	} else {
-	  for (const command of [getModel, getF0513Model]) {
-	    try {
-	      model = await command();
-	      break;
-	    } catch (e) {
-	      lastException = e;
-	    }
-	  }
-	}
+
+        // Temporary LEGACY test for a known battery.
+        if (romId === "0D 05 03 64 10 05 03 C8" ||
+            romId === "0D 05 03 64 10 05 02 3C") {
+
+          // Temporary diagnostic probe for legacy model identification.
+          try {
+            const probe = await iface.request(MODEL_CMD, 1);
+            debug.info("LEGACY model probe: " + hexDump(probe.slice(2)));
+          } catch (e) {
+            debug.info("LEGACY model probe failed: " + e.message);
+          }
+
+          state.commandVersion = "LEGACY";
+          model = "LEGACY (test)";
+        } else {
+          for (const command of [getModel, getF0513Model]) {
+            try {
+              model = await command();
+              break;
+            } catch (e) {
+              lastException = e;
+            }
+          }
+        }
         if (model === null) {
           modal(
             "Unsupported Battery",
