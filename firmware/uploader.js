@@ -42,6 +42,11 @@ const BOARD = {
     image: "uno.hex",
     note: "Uses firmware/uno.hex from this site, built automatically from the ArduinoOBI source. The same image works for the Uno and for the ATmega328P Nano — the uploader tries the current 115200 baud bootloader first, then the old 57600 baud one.",
   },
+  nano_new: {
+    kind: "avrdude", part: "atmega328p", programmer: "arduino", bauds: BOOTLOADER_BAUDS,
+    image: "uno.hex",
+    note: "Uses the bundled ATmega328P firmware.",
+  },
   esp32c3: {
     kind: "esptool", image: "esp32.bin",
     note: "Uses firmware/esp32.bin (merged bootloader + partitions + app) built from the ArduinoOBI source for the ESP32-C3.",
@@ -55,6 +60,15 @@ function selectedBoard() {
 
 function updateFirmwareHint() {
   if (hexSource === "local") return;
+
+  if (hexSource === "experimental") {
+    els.firmwareName.textContent =
+      selectedBoard() === "esp32c3"
+        ? "Experimental firmware is not available for ESP32-C3."
+        : "Latest experimental 2013 LEGACY battery support firmware.";
+    return;
+  }
+
   els.firmwareName.textContent = BOARD[selectedBoard()].note;
 }
 
@@ -139,8 +153,82 @@ function writeWasmFiles(funcs, confText, hexText) {
 }
 
 /* ---------- firmware source ---------- */
+const EXPERIMENTAL_BASE =
+  "https://anttictrl.github.io/open-battery-information/";
+
+async function readExperimentalVersion() {
+  const res = await fetch(
+    EXPERIMENTAL_BASE + "version.json",
+    { cache: "no-store" }
+  );
+
+  if (!res.ok) {
+    throw new Error("Experimental firmware metadata unavailable.");
+  }
+
+  const version = await res.json();
+
+  if (
+    !/^[a-f0-9]{40}$/i.test(version.commit) ||
+    !Number.isInteger(version.run_number)
+  ) {
+    throw new Error("Invalid experimental firmware metadata.");
+  }
+
+  document.getElementById("experimental-version").textContent =
+    "(Build #" + version.run_number +
+    " - " + version.commit.slice(0, 7) + ")";
+
+  return version;
+}
+
+async function getExperimentalFirmware() {
+  const board = selectedBoard();
+
+  if (board !== "uno" && board !== "nano_new") {
+    throw new Error(
+      "Experimental firmware is only available for Uno and Nano."
+    );
+  }
+
+  const version = await readExperimentalVersion();
+  const image = board === "nano_new" ? "nano_new.hex" : "uno.hex";
+
+  if (version[board] !== image) {
+    throw new Error("Invalid experimental firmware filename.");
+  }
+
+  const res = await fetch(
+    EXPERIMENTAL_BASE + image + "?commit=" + version.commit,
+    { cache: "no-store" }
+  );
+
+  if (!res.ok) {
+    throw new Error("Experimental firmware download failed.");
+  }
+
+  const hex = await res.text();
+
+  if (!hex.trim().startsWith(":") ||
+      !/^:00000001FF$/mi.test(hex)) {
+    throw new Error("Invalid Intel HEX firmware.");
+  }
+
+  appendLog(
+    "Experimental firmware: Build #" + version.run_number +
+    " - " + version.commit.slice(0, 7) +
+    " - " + image,
+    "l-info"
+  );
+
+  return { kind: "hex", text: hex };
+}
 async function getFirmware() {
   const board = BOARD[selectedBoard()];
+
+  if (hexSource === "experimental") {
+    return await getExperimentalFirmware();
+  }
   if (hexSource === "local") {
     const file = els.hexFile.files && els.hexFile.files[0];
     if (!file) {
@@ -249,6 +337,9 @@ async function selectPort() {
 /* ---------- flash ---------- */
 async function flash() {
   els.flashBtn.disabled = true;
+  for (const radio of els.boardRadios) radio.disabled = true;
+  for (const radio of els.fwRadios) radio.disabled = true;
+  els.hexFile.disabled = true;
   els.openObiBtn.hidden = true;
   resetFlow();
 
@@ -301,6 +392,9 @@ async function flash() {
     closeActiveSerialPort();
   } finally {
     els.flashBtn.disabled = false;
+    for (const radio of els.boardRadios) radio.disabled = false;
+    for (const radio of els.fwRadios) radio.disabled = false;
+    els.hexFile.disabled = hexSource !== "local";
   }
 }
 
@@ -540,7 +634,7 @@ for (const radio of els.fwRadios) {
   radio.addEventListener("change", () => {
     hexSource = radio.value;
     els.hexFile.disabled = hexSource !== "local";
-    if (hexSource === "bundled") {
+    if (hexSource !== "local") {
       updateFirmwareHint();
     } else {
       els.firmwareName.textContent = "Select a firmware file compiled for the selected board.";
@@ -555,7 +649,7 @@ els.hexFile.addEventListener("change", () => {
 
 /* ---------- init ---------- */
 (async function init() {
-  appendLog("Uploader build v8 — direct Web Serial.", "l-ok");
+  appendLog("Uploader build v9 — direct Web Serial.", "l-ok");
   if (hasWebSerial()) {
     appendLog("Web Serial is available.", "l-ok");
   } else {
@@ -567,4 +661,9 @@ els.hexFile.addEventListener("change", () => {
     appendLog("Web Serial is NOT available in this browser.", "l-err");
   }
   loadBundledSize();
+
+  readExperimentalVersion().catch(() => {
+    document.getElementById("experimental-version").textContent =
+      "(Unavailable)";
+  });
 })();
