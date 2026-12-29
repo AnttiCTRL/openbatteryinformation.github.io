@@ -9,6 +9,7 @@
   /* Command definitions (start, len, rsp_len, cmd, data...) */
   const MODEL_CMD = [0x01, 0x02, 0x10, 0xcc, 0xdc, 0x0c];
   const READ_DATA_REQUEST = [0x01, 0x04, 0x1d, 0xcc, 0xd7, 0x00, 0x00, 0xff];
+  const LEGACY_READ_DATA_REQUEST = [0x01, 0x04, 0x1d, 0xcd, 0xd7, 0x00, 0x00, 0xff];
   const TESTMODE_CMD = [0x01, 0x03, 0x09, 0x33, 0xd9, 0x96, 0xa5];
   const LEDS_ON_CMD = [0x01, 0x02, 0x09, 0x33, 0xda, 0x31];
   const LEDS_OFF_CMD = [0x01, 0x02, 0x09, 0x33, 0xda, 0x34];
@@ -179,8 +180,15 @@
           "Temperature Sensor 2": "",
         };
       } else {
-        const response = await state.interface.request(READ_DATA_REQUEST);
-        const vPack = u16le(response, 2) / 1000;
+        const response = await state.interface.request(
+    	    state.commandVersion === "LEGACY"
+                ? LEGACY_READ_DATA_REQUEST
+                : READ_DATA_REQUEST
+        );
+        const rawPack = u16le(response, 2);
+	const vPack = state.commandVersion === "LEGACY" && (rawPack & 0x8000)
+	    ? (rawPack & 0x7fff) * 2 / 1000
+	    : rawPack / 1000;
         const voltages = [4, 6, 8, 10, 12].map((o) => u16le(response, o) / 1000);
         const vDiff = Math.round((Math.max(...voltages) - Math.min(...voltages)) * 100) / 100;
         const tCell = u16le(response, 16) / 100;
@@ -206,6 +214,7 @@
       if (!iface) return false;
       if (state.busy) return false;
       state.busy = true;
+      for (const key in buttons) buttons[key].disabled = true;
       try {
         /* static info */
         let response;
@@ -254,14 +263,21 @@
         state.commandVersion = null;
         let model = null;
         let lastException = null;
-        for (const command of [getModel, getF0513Model]) {
-          try {
-            model = await command();
-            break;
-          } catch (e) {
-            lastException = e;
-          }
-        }
+	// Temporary LEGACY test for a known battery.
+	if (romId === "0D 05 03 64 10 05 03 C8" ||
+	    romId === "0D 05 03 64 10 05 02 3C") {
+	  state.commandVersion = "LEGACY";
+	  model = "LEGACY (test)";
+	} else {
+	  for (const command of [getModel, getF0513Model]) {
+	    try {
+	      model = await command();
+	      break;
+	    } catch (e) {
+	      lastException = e;
+	    }
+	  }
+	}
         if (model === null) {
           modal(
             "Unsupported Battery",
@@ -292,7 +308,9 @@
           return false;
         }
 
-        enableAllButtons();
+        if (state.commandVersion !== "LEGACY") {
+            enableAllButtons();
+        }
         return true;
       } finally {
         state.busy = false;
