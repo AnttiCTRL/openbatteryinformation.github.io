@@ -54,6 +54,11 @@
             <span class="board-desc">ATmega328P · optiboot @ 115200/57600 baud</span>
           </label>
           <label class="board-option">
+            <input type="radio" name="board" value="nano_new">
+            <span class="board-name">Arduino Nano</span>
+            <span class="board-desc">ATmega328P · 115200/57600 baud</span>
+          </label>
+          <label class="board-option">
             <input type="radio" name="board" value="esp32c3">
             <span class="board-name">ESP32-C3</span>
             <span class="board-desc">SuperMini · esptool @ 115200 baud</span>
@@ -77,6 +82,11 @@
           <div class="field">
             <label>Firmware image</label>
             <div class="firmware-row">
+              <label class="checkbox">
+                  <input type="radio" name="fw-source" value="experimental">
+                  Latest experimental firmware
+                  <span id="experimental-version"></span>
+                </label>
               <label class="checkbox"><input type="radio" name="fw-source" value="bundled" checked>
                 Bundled firmware <span id="bundled-size"></span></label>
               <label class="checkbox"><input type="radio" name="fw-source" value="local"> Custom .hex file</label>
