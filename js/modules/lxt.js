@@ -205,10 +205,7 @@
             ? LEGACY_READ_DATA_REQUEST
             : READ_DATA_REQUEST
         );
-        const rawPack = u16le(response, 2);
-        const vPack = state.commandVersion === "LEGACY" && (rawPack & 0x8000)
-          ? (rawPack & 0x7fff) * 2 / 1000
-          : rawPack / 1000;
+        const vPack = u16le(response, 2) / 1000;
         const voltages = [4, 6, 8, 10, 12].map((o) => u16le(response, o) / 1000);
         const vDiff = Math.round((Math.max(...voltages) - Math.min(...voltages)) * 100) / 100;
         const tCell = u16le(response, 16) / 100;
