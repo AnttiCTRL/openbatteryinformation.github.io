@@ -58,12 +58,12 @@
     container.innerHTML =
       '<div class="test-grid">' +
       "<fieldset class='test-group'><legend>Function test</legend>" +
-      '<button data-action="led-on" disabled>LED test ON</button>' +
-      '<button data-action="led-off" disabled>LED test OFF</button>' +
+      '<button data-action="led-on">LED test ON</button>' +
+      '<button data-action="led-off">LED test OFF</button>' +
       "</fieldset>" +
       "<fieldset class='test-group'><legend>Reset battery</legend>" +
-      '<button data-action="reset-errors" disabled>Clear errors</button>' +
-      '<button data-action="reset-message" disabled>Reset battery message</button>' +
+      '<button data-action="reset-errors">Clear errors</button>' +
+      '<button data-action="reset-message">Reset battery message</button>' +
       "</fieldset>" +
       "</div>" +
       '<div class="table-wrap"><table id="data-table">' +
@@ -271,6 +271,9 @@
           return false;
         }
         insertBatteryData({ Model: model });
+        if (state.commandVersion === "LEGACY") {
+          modal("Limited", "This model only supports diagnostics");
+        }
 
         /* dynamic data */
         try {
