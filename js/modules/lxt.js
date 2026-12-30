@@ -151,7 +151,7 @@
       }
 
       state.commandVersion = "LEGACY";
-      return "LEGACY (test)";
+      return "LEGACY";
     }
 
     async function getF0513Model() {
