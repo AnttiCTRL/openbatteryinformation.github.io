@@ -201,14 +201,14 @@
         };
       } else {
         const response = await state.interface.request(
-    	    state.commandVersion === "LEGACY"
-                ? LEGACY_READ_DATA_REQUEST
-                : READ_DATA_REQUEST
+          state.commandVersion === "LEGACY"
+            ? LEGACY_READ_DATA_REQUEST
+            : READ_DATA_REQUEST
         );
         const rawPack = u16le(response, 2);
-	const vPack = state.commandVersion === "LEGACY" && (rawPack & 0x8000)
-	    ? (rawPack & 0x7fff) * 2 / 1000
-	    : rawPack / 1000;
+        const vPack = state.commandVersion === "LEGACY" && (rawPack & 0x8000)
+          ? (rawPack & 0x7fff) * 2 / 1000
+          : rawPack / 1000;
         const voltages = [4, 6, 8, 10, 12].map((o) => u16le(response, o) / 1000);
         const vDiff = Math.round((Math.max(...voltages) - Math.min(...voltages)) * 100) / 100;
         const tCell = u16le(response, 16) / 100;
@@ -320,10 +320,7 @@
           }
           return false;
         }
-
-        if (state.commandVersion !== "LEGACY") {
-            enableAllButtons();
-        }
+        enableAllButtons();
         return true;
       } finally {
         state.busy = false;
@@ -332,6 +329,10 @@
 
     /* ---- function test ---- */
     async function onAllLedsOnClick() {
+      if (state.commandVersion === "LEGACY") {
+        modal("Limited", "This model only supports diagnostics");
+        return;
+      }
       const iface = getInterface();
       if (!iface) return;
       try {
@@ -347,6 +348,10 @@
     }
 
     async function onAllLedsOffClick() {
+      if (state.commandVersion === "LEGACY") {
+        modal("Limited", "This model only supports diagnostics");
+        return;
+      }
       const iface = getInterface();
       if (!iface) return;
       try {
@@ -367,6 +372,10 @@
 
     /* ---- reset ---- */
     async function onResetErrorsClick() {
+      if (state.commandVersion === "LEGACY") {
+        modal("Limited", "This model only supports diagnostics");
+        return;
+      }
       const iface = getInterface();
       if (!iface) return;
       try {
@@ -382,6 +391,10 @@
     }
 
     async function onResetMessageClick() {
+      if (state.commandVersion === "LEGACY") {
+        modal("Limited", "This model only supports diagnostics");
+        return;
+      }
       const iface = getInterface();
       if (!iface) return;
       await modal(
