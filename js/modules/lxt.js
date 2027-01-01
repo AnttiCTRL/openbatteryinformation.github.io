@@ -317,6 +317,7 @@
           }
           return false;
         }
+
         enableAllButtons();
         return true;
       } finally {
